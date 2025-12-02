@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  reactCompiler: true,
+  // Wajib: Agar jadi file statis HTML untuk Cloudflare
+  output: 'export',
+  
+  // Wajib: Cloudflare gratis tidak support image optimizer bawaan Next.js
+  images: {
+    unoptimized: true,
+  },
 };
 
 export default nextConfig;
