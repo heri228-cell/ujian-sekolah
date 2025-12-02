@@ -4,14 +4,26 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { dataJadwal } from '../../../data/jadwal'; 
 
+// ========================================================
+// TAMBAHAN WAJIB UNTUK STATIC EXPORT (CLOUDFLARE)
+// ========================================================
+export async function generateStaticParams() {
+  // Kita beri tahu Next.js untuk membuat halaman html 
+  // berdasarkan semua ID yang ada di dataJadwal
+  return dataJadwal.map((ujian) => ({
+    id: String(ujian.id), // ID harus diubah jadi String
+  }));
+}
+// ========================================================
+
 export default function RuangUjian() {
   const params = useParams();
   const router = useRouter();
   
   // State Data & Logika
   const [ujian, setUjian] = useState(null);
-  const [isSubmitted, setIsSubmitted] = useState(false); // Penanda sudah selesai
-  const [loadCount, setLoadCount] = useState(0); // Penghitung loading iframe
+  const [isSubmitted, setIsSubmitted] = useState(false); 
+  const [loadCount, setLoadCount] = useState(0); 
 
   // State Keamanan
   const [pelanggaran, setPelanggaran] = useState(0);
@@ -26,7 +38,8 @@ export default function RuangUjian() {
       const data = dataJadwal.find(item => item.id === idYangDicari);
       
       if (!data) {
-        alert("Ujian tidak ditemukan!");
+        // Hapus alert agar tidak mengganggu rendering server-side
+        // alert("Ujian tidak ditemukan!"); 
         router.push("/");
       } else {
         setUjian(data);
@@ -34,17 +47,16 @@ export default function RuangUjian() {
     }
   }, [params, router]);
 
-  // 2. DETEKSI SELESAI UJIAN (REVISI: Hapus Auto Redirect)
+  // 2. DETEKSI SELESAI UJIAN 
   const handleIframeLoad = () => {
     setLoadCount((prev) => {
       const newCount = prev + 1;
       
-      // Load 1 = Data Diri
-      // Load 2 = Soal
-      // Load 3 = Submit (Halaman Akhir Google Form)
-      if (newCount > 2) {
+      // Menggunakan data totalHalaman dari jadwal, atau default 2
+      const batasHalaman = ujian?.totalHalaman || 2; 
+
+      if (newCount > batasHalaman) {
         setIsSubmitted(true);
-        // Kita Matikan Fullscreen otomatis agar siswa lebih nyaman lihat skor
         document.exitFullscreen().catch(() => {}); 
       }
       return newCount;
@@ -71,8 +83,6 @@ export default function RuangUjian() {
 
   // 4. SCRIPT KEAMANAN
   useEffect(() => {
-    // PENTING: Jika sudah submit, matikan semua script keamanan!
-    // Ini agar saat siswa klik "Lihat Skor" (yang mungkin buka tab baru), mereka tidak kena hukuman.
     if (isSubmitted) return;
 
     const enterFullscreen = async () => {
@@ -119,17 +129,18 @@ export default function RuangUjian() {
     else if (element.webkitRequestFullscreen) element.webkitRequestFullscreen();
   };
 
+  // Tampilan Loading Aman
   if (!ujian) return <div className="min-h-screen flex items-center justify-center">Memuat...</div>;
 
   return (
     <div className="flex flex-col h-screen bg-gray-100 relative overflow-hidden">
       
-      {/* --- NOTIFIKASI SUDAH SELESAI (Muncul di Bawah) --- */}
+      {/* Notifikasi Selesai */}
       {isSubmitted && (
-        <div className="absolute bottom-0 left-0 w-full z-50 bg-green-600 text-white p-4 shadow-lg animate-slide-up flex flex-col md:flex-row justify-between items-center gap-4 border-t-4 border-green-800">
+        <div className="absolute bottom-0 left-0 w-full z-50 bg-green-600 text-white p-4 shadow-lg flex flex-col md:flex-row justify-between items-center gap-4 border-t-4 border-green-800">
           <div>
             <h2 className="text-xl font-bold">✅ Ujian Selesai!</h2>
-            <p className="text-sm text-green-100">Silakan cek skor Anda di atas. Jika sudah, klik tombol keluar.</p>
+            <p className="text-sm text-green-100">Silakan cek skor Anda. Jika sudah, klik tombol keluar.</p>
           </div>
           <button 
             onClick={selesaiDanKeluar}
@@ -140,7 +151,7 @@ export default function RuangUjian() {
         </div>
       )}
 
-      {/* Layer Hukuman (Hanya muncul jika BELUM submit) */}
+      {/* Layer Hukuman */}
       {hukumanAktif && !isSubmitted && (
         <div className="absolute inset-0 z-50 bg-red-900 text-white flex flex-col items-center justify-center p-6 text-center">
           <h2 className="text-3xl font-bold mb-4">⚠️ PELANGGARAN TERDETEKSI</h2>
@@ -149,7 +160,7 @@ export default function RuangUjian() {
         </div>
       )}
 
-      {/* Layer Warning Fullscreen (Hanya muncul jika BELUM submit) */}
+      {/* Layer Warning Fullscreen */}
       {!isFullscreen && !hukumanAktif && !isSubmitted && (
         <div className="absolute inset-0 z-40 bg-gray-900/95 backdrop-blur-sm text-white flex flex-col items-center justify-center p-6 text-center">
           <h2 className="text-2xl font-bold mb-4 text-yellow-400">MODUL UJIAN TERHENTI</h2>
@@ -168,7 +179,7 @@ export default function RuangUjian() {
         )}
       </div>
 
-      {/* Area Soal (KITA BERI PADDING BAWAH JIKA SUDAH SELESAI AGAR TIDAK KETUTUP TOMBOL) */}
+      {/* Area Soal */}
       <div className={`flex-1 w-full h-full relative z-10 transition-all ${isSubmitted ? 'pb-24' : ''}`}>
         <iframe
           src={`${ujian.linkGoogleForm}?embedded=true`} 
